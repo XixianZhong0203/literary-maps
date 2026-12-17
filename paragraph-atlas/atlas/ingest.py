@@ -40,7 +40,8 @@ def load_json_paragraphs(path: str, book: str) -> list:
         if not text:
             continue
         chapter = str(it.get("chapter") or "").strip() or "Chapter unavailable"
-        per_chapter[chapter] = per_chapter.get(chapter, 0) + 1
+        ordinal = per_chapter.get(chapter, 0) + 1
+        per_chapter[chapter] = ordinal
         pid = str(it.get("id") or "").strip() or f"{i + 1:04d}"
         if not pid.startswith(f"{book}-"):
             pid = f"{book}-{pid}"
@@ -51,11 +52,20 @@ def load_json_paragraphs(path: str, book: str) -> list:
                 "title": BOOKS[book]["title"],
                 "part": "",
                 "chapter": chapter,
-                "paragraph": per_chapter[chapter],
+                "paragraph": _paragraph_number(it.get("paragraph"), ordinal),
                 "text": text,
             }
         )
     return out
+
+
+def _paragraph_number(value, fallback: int) -> int:
+    """Keep a supplied paragraph number when it is a positive integer."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return fallback
+    return number if number > 0 else fallback
 
 
 def load_orwell_txt(path: str) -> list:

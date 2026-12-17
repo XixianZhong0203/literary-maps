@@ -41,6 +41,31 @@ def _merge(args) -> list:
     return paragraphs
 
 
+def _normalized(matrix):
+    """Row-normalize a dense matrix, leaving zero rows at zero."""
+    matrix = np.asarray(matrix, dtype=float)
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    return matrix / np.maximum(norms, 1e-12)
+
+
+def blend_vectors(cue, text, weight):
+    """Combine the cue block with a text block by cosine weight.
+
+    ``weight`` is the share of the text block. Zero returns the cue vectors
+    unchanged; otherwise identical cue sets that differ in wording separate.
+    """
+    if not 0.0 <= weight <= 1.0:
+        raise ValueError("Blend weight must be between 0 and 1.")
+    if weight == 0.0:
+        return cue
+    cue = _normalized(cue)
+    text = _normalized(text)
+    return _normalized(np.hstack([
+        np.sqrt(1.0 - weight) * cue,
+        np.sqrt(weight) * text,
+    ]))
+
+
 def cmd_export_paragraphs(args):
     paragraphs = _merge(args)
     payload = {"paragraphs": paragraphs}
@@ -80,12 +105,28 @@ def cmd_build(args):
     rows, links = zip(*cues_and_links)
     tagged = [i for i, cues in enumerate(rows) if cues]
     coords = [None] * len(paragraphs)
+    projection = None
     if tagged:
-        features = signals.vectorize([rows[i] for i in tagged], [links[i] for i in tagged])
+        features = signals.vectorize([rows[i] for i in tagged],
+                                     [links[i] for i in tagged])
+        if args.blend > 0:
+            text_block = matrix[tagged]
+            if hasattr(text_block, "toarray"):
+                text_block = text_block.toarray()
+            features = blend_vectors(features, text_block, args.blend)
         profiles, profile_ids = np.unique(features, axis=0, return_inverse=True)
-        layout = analyze.project_3d(profiles)
+        layout, reducer = analyze.project_3d(
+            profiles, seed=args.seed, reducer=args.reducer)
+        quality = analyze.projection_quality(profiles, layout)
+        projection = {"reducer": reducer, "seed": args.seed,
+                      "profiles": int(len(profiles)), **(quality or {})}
+        print(f"3D layout: {reducer} over {len(profiles)} distinct feature profiles"
+              + (f" (neighbour retention {quality['knn_retention']:.0%}, "
+                 f"distance rank correlation {quality['distance_spearman']:+.2f})"
+                 if quality and quality.get("distance_spearman") is not None else ""))
         for i, profile in zip(tagged, profile_ids):
             coords[i] = [round(float(value), 4) for value in layout[profile]]
+            paragraphs[i]["point"] = int(profile)
     print(f"Mapped {len(tagged)} paragraphs. The rest remain searchable.")
     for paragraph, cues, cue_links in zip(paragraphs, rows, links):
         paragraph["signals"] = cues
@@ -104,6 +145,10 @@ def cmd_build(args):
         "coords": coords,
         "neighbors": neighbors,
     }
+    data["features"] = {"blend": args.blend,
+                        "text": "embeddings" if args.embeddings else "tfidf-lsa"}
+    if projection:
+        data["projection"] = projection
 
     html = site.render(data)
     out = args.output
@@ -136,6 +181,13 @@ def main(argv=None):
     add_book_args(p_build)
     p_build.add_argument("--output", default="dist/index.html")
     p_build.add_argument("--embeddings", help="External embeddings (.npy) in export order")
+    p_build.add_argument("--reducer", default="auto",
+                         choices=("auto", "umap", "tsne", "pca"),
+                         help="3D layout method; auto tries UMAP, then t-SNE, then PCA")
+    p_build.add_argument("--seed", type=int, default=42, help="Random seed for the 3D layout")
+    p_build.add_argument("--blend", type=float, default=0.15, metavar="W",
+                         help="Share of text similarity used to break ties between "
+                              "identical cue sets (default: 0.15; 0 keeps pure cues)")
     p_build.set_defaults(func=cmd_build)
 
     args = ap.parse_args(argv)

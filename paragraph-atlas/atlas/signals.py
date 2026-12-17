@@ -122,9 +122,11 @@ MOTIFS = {
 }
 
 
+# A hyphen counts as part of a word for matching purposes: "Rabbit-hole" is a
+# place, not the White Rabbit, and "Queen-of-Hearts" is one name.
 def _compile(patterns, flags=0):
     return {
-        label: re.compile(r"(?<!\w)(?:" + pattern + r")(?!\w)", flags)
+        label: re.compile(r"(?<![\w-])(?:" + pattern + r")(?![\w-])", flags)
         for label, pattern in patterns.items()
     }
 
@@ -137,21 +139,32 @@ FACET_PATTERNS = {
 }
 
 
-def extract(paragraph):
+def extract_spans(paragraph):
+    """Return every cue match with its character offset, grouped by kind."""
     text = " ".join(paragraph["text"].split())
     patterns = {
         "characters": CHARACTER_PATTERNS.get(paragraph["book"], {}),
         **FACET_PATTERNS,
     }
-    facets = {}
+    spans = {}
     for kind, rules in patterns.items():
         matches = []
         for label, pattern in rules.items():
-            match = pattern.search(text)
-            if match:
-                matches.append((match.start(), label))
+            matches.extend((match.start(), label) for match in pattern.finditer(text))
         if matches:
-            facets[kind] = [label for _, label in sorted(matches)]
+            spans[kind] = sorted(matches)
+    return spans
+
+
+def extract(paragraph):
+    """Return the unique labels per kind, ordered by first mention."""
+    facets = {}
+    for kind, matches in extract_spans(paragraph).items():
+        labels = []
+        for _, label in matches:
+            if label not in labels:
+                labels.append(label)
+        facets[kind] = labels
     return facets
 
 
@@ -163,12 +176,8 @@ def vectorize(rows, links):
         features = DictVectorizer(sparse=False).fit_transform(records)
         if features.shape[1]:
             blocks.append(normalize(features))
-    base = normalize(np.column_stack(blocks))
     link_records = [{link: 1.0 for link in passage_links} for passage_links in links]
     link_features = DictVectorizer(sparse=False).fit_transform(link_records)
-    if not link_features.shape[1]:
-        return base
-    return normalize(np.column_stack([
-        np.sqrt(0.9) * base,
-        np.sqrt(0.1) * normalize(link_features),
-    ]))
+    if link_features.shape[1]:
+        blocks.append(normalize(link_features))
+    return normalize(np.column_stack(blocks))

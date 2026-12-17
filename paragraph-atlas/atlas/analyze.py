@@ -4,6 +4,7 @@ Without an embedding file, use reproducible TF-IDF and TruncatedSVD features.
 Validate supplied embedding dimensions before using the vectors.
 """
 import re
+import warnings
 
 import numpy as np
 
@@ -75,35 +76,118 @@ def load_embeddings(path: str, paragraphs: list) -> np.ndarray:
     return np.asarray(emb, dtype=float)
 
 
-def project_3d(matrix: np.ndarray, seed: int = 42):
-    """Return three coordinates per input row using UMAP, t-SNE, or PCA."""
+REDUCERS = ("umap", "tsne", "pca")
+
+
+def project_3d(matrix: np.ndarray, seed: int = 42, reducer: str = "auto",
+               logger=None):
+    """Return three coordinates per input row and the reducer that produced them.
+
+    ``reducer`` is ``"auto"`` (UMAP, then t-SNE, then PCA), or one of
+    ``"umap"``, ``"tsne"``, ``"pca"``. The auto path reports when it falls
+    back, so a missing optional dependency cannot silently change the map.
+    """
+    if reducer not in ("auto",) + REDUCERS:
+        raise ValueError(f"Unknown reducer {reducer!r}. Choose from auto, {', '.join(REDUCERS)}.")
     n, features = matrix.shape
     if n < 2:
-        return np.zeros((n, 3))
-    if n >= 15 and features >= 3:
+        return np.zeros((n, 3)), "none"
+
+    order = REDUCERS if reducer == "auto" else (reducer,)
+    for name in order:
         try:
-            import umap
-            reducer = umap.UMAP(n_components=3, random_state=seed,
-                                n_neighbors=min(15, n - 1), min_dist=0.1)
-            coordinates = reducer.fit_transform(matrix)
-            if np.isfinite(coordinates).all():
-                return coordinates.astype(float)
-        except Exception:
-            pass
-        try:
-            from sklearn.manifold import TSNE
-            perplexity = min(30.0, max(5.0, (n - 1) / 3.0))
-            reducer = TSNE(n_components=3, random_state=seed,
-                           perplexity=perplexity, init="pca", learning_rate="auto")
-            coordinates = reducer.fit_transform(matrix)
-            if np.isfinite(coordinates).all():
-                return coordinates.astype(float)
-        except Exception:
-            pass
-    from sklearn.decomposition import PCA
-    components = min(3, n - 1, features)
-    coordinates = PCA(n_components=components, random_state=seed).fit_transform(matrix)
-    return np.pad(coordinates, ((0, 0), (0, 3 - components))).astype(float)
+            if name == "umap":
+                if n < 15 or features < 3:
+                    continue
+                import umap
+                params = dict(n_components=3, random_state=seed,
+                              n_neighbors=min(15, n - 1), min_dist=0.1, n_jobs=1)
+                try:
+                    # umap 0.6 warns that this default will change; pin it.
+                    model = umap.UMAP(compatibility_layout=True, **params)
+                except TypeError:
+                    model = umap.UMAP(**params)
+                coordinates = np.asarray(model.fit_transform(matrix), dtype=float)
+            elif name == "tsne":
+                if n < 15 or features < 3:
+                    continue
+                from sklearn.manifold import TSNE
+                perplexity = min(30.0, max(5.0, (n - 1) / 3.0))
+                model = TSNE(n_components=3, random_state=seed,
+                             perplexity=perplexity, init="pca", learning_rate="auto")
+                coordinates = np.asarray(model.fit_transform(matrix), dtype=float)
+            else:
+                from sklearn.decomposition import PCA
+                components = min(3, n - 1, features)
+                coordinates = PCA(n_components=components, random_state=seed).fit_transform(matrix)
+                coordinates = np.pad(coordinates, ((0, 0), (0, 3 - components)))
+                coordinates = np.asarray(coordinates, dtype=float)
+        except Exception as exc:  # reported, not swallowed
+            _note(logger, f"3D layout {name} failed: {exc}")
+            continue
+        if not np.isfinite(coordinates).all():
+            _note(logger, f"3D layout {name} produced non-finite coordinates.")
+            continue
+        if name != order[0]:
+            _note(logger, f"3D layout fell back to {name}.")
+        return coordinates, name
+    raise RuntimeError("No 3D layout could be computed for this input.")
+
+
+def _note(logger, message: str) -> None:
+    if logger is not None:
+        logger(message)
+    else:
+        warnings.warn(message, RuntimeWarning, stacklevel=3)
+
+
+def projection_quality(matrix: np.ndarray, coordinates: np.ndarray,
+                       k: int = 5, max_points: int = 1500, seed: int = 0):
+    """Measure how well the 3D layout preserves neighbourhoods and distances.
+
+    Returns the share of the ``k`` nearest neighbours retained in 3D, and the
+    Spearman correlation between original cosine distance and 3D distance.
+    Large inputs are sampled so the pairwise work stays bounded.
+    """
+    n = matrix.shape[0]
+    if n < k + 2:
+        return None
+    indices = np.arange(n)
+    if n > max_points:
+        rng = np.random.default_rng(seed)
+        indices = np.sort(rng.choice(n, size=max_points, replace=False))
+    high = normalize(np.asarray(matrix)[indices])
+    low = np.asarray(coordinates)[indices]
+    if not np.isfinite(low).all():
+        return None
+
+    from sklearn.neighbors import NearestNeighbors
+    high_nn = NearestNeighbors(n_neighbors=k + 1).fit(high).kneighbors(
+        high, return_distance=False)
+    low_nn = NearestNeighbors(n_neighbors=k + 1).fit(low).kneighbors(
+        low, return_distance=False)
+    retained = np.mean([
+        len(set(high_nn[i][1:]) & set(low_nn[i][1:])) / k
+        for i in range(len(indices))
+    ])
+
+    spearman = None
+    try:
+        from scipy.spatial.distance import pdist, squareform
+        from scipy.stats import spearmanr
+        high_pairs = squareform(pdist(high, metric="cosine"))
+        low_pairs = squareform(pdist(low))
+        upper = np.triu_indices(len(indices), 1)
+        spearman = float(spearmanr(high_pairs[upper], low_pairs[upper]).statistic)
+    except Exception as exc:  # scipy missing or degenerate input
+        _note(None, f"Distance correlation skipped: {exc}")
+
+    return {
+        "k": k,
+        "points": int(len(indices)),
+        "knn_retention": round(float(retained), 4),
+        "distance_spearman": None if spearman is None else round(spearman, 4),
+    }
 
 
 def cluster(matrix: np.ndarray, k_range=(8, 16), seed: int = 42):
@@ -129,11 +213,13 @@ def cross_book_neighbors(matrix: np.ndarray, paragraphs: list,
     books = np.array([p["book"] for p in paragraphs])
     out = {}
     for i in range(len(paragraphs)):
-        row = sims[i].copy()
-        row[books == books[i]] = -1.0  # Exclude paragraphs from the same book.
-        k = min(per_book_k, len(row))
-        if k == 0:
+        other = books != books[i]
+        k = min(per_book_k, int(other.sum()))
+        if k <= 0 or k >= len(paragraphs):
+            out[paragraphs[i]["id"]] = []
             continue
+        row = sims[i].copy()
+        row[~other] = -1.0  # Exclude paragraphs from the same book.
         top = np.argpartition(-row, k - 1)[:k]
         top = top[np.argsort(-row[top])]
         out[paragraphs[i]["id"]] = [

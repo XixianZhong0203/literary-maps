@@ -17,3 +17,10 @@ __pycache__/
 # Earlier local prototype
 /legacy-2d/
 /demo/2d.html
+
+# Generated analysis outputs
+character-embeddings/data/
+character-embeddings/REPORT.md
+character-embeddings/alice_3d.html
+character-embeddings/fiction_3d.html
+.pytest_cache/

@@ -38,29 +38,71 @@ CONTEXT_CUES = {
     ),
 }
 
-_SENTENCE_BREAK = re.compile(r"""[.!?][”’"']*\s+""")
+_ABBREVIATIONS = frozenset("""
+mr mrs ms dr st prof sr jr vs etc no vol ch p pp fig al ed
+""".split())
+
+# Punctuation, optional closing quotes or brackets, then whitespace.
+_SENTENCE_END = re.compile(r"""[.!?]+["'”’)\]]*\s+""")
+_WORD_BEFORE = re.compile(r"([A-Za-z][A-Za-z.]*)$")
+
 _DIRECT_NEGATION = re.compile(
-    r"\b(?:not|never|no longer|no)(?!\s+only\b)\s+(?:\w+\s+){0,2}$",
+    r"\b(?:not|never|no longer|no|hardly|scarcely|barely)(?!\s+only\b)"
+    r"\s+(?:\w+\s+){0,2}$",
     re.IGNORECASE,
 )
 
 
+def split_sentences(text: str) -> list[str]:
+    """Split on sentence punctuation without cutting common abbreviations.
+
+    ``Mr.``, ``Mrs.``, ``Dr.``, initials such as ``J.``, and similar forms do
+    not end a sentence, so negation and co-mention checks keep the right span.
+    """
+    sentences = []
+    start = 0
+    for match in _SENTENCE_END.finditer(text):
+        head = text[start:match.start()].strip()
+        token = _WORD_BEFORE.search(head)
+        if token:
+            word = token.group(1).strip(".").lower()
+            is_initial = len(word) == 1 and token.group(1)[:1].isupper()
+            if word in _ABBREVIATIONS or is_initial:
+                continue
+        if head:
+            # Keep the punctuation and any closing quote with the sentence.
+            sentences.append(head + match.group(0).rstrip())
+            start = match.end()
+    tail = text[start:].strip()
+    if tail:
+        sentences.append(tail)
+    return sentences or [text.strip()]
+
+
 def contextualize(paragraph: dict) -> tuple[dict[str, list[str]], list[str]]:
-    """Return paragraph cues and conservative same-sentence links."""
+    """Return paragraph cues and heuristic actor/action links.
+
+    Links carry a direction: ``"Alice > Running and Chasing"`` means the action
+    was mentioned after Alice, ``"Running and Chasing > Alice"`` means she was
+    mentioned after it. This separates "Alice chased the rabbit" from "the
+    rabbit chased Alice" without claiming a full parse.
+    """
     text = " ".join(paragraph["text"].split())
     facets: dict[str, list[str]] = {}
     links = []
-    for sentence in _SENTENCE_BREAK.split(text):
-        cues = signals.extract({"book": paragraph["book"], "text": sentence})
-        cues.pop("motifs", None)  # Use only the sentence-level motif checks below.
-        if "emotions" in cues:
-            cues["emotions"] = [
-                label for label in cues["emotions"]
-                if any(
-                    not _DIRECT_NEGATION.search(sentence[:match.start()])
-                    for match in signals.FACET_PATTERNS["emotions"][label].finditer(sentence)
-                )
-            ]
+    for sentence in split_sentences(text):
+        spans = signals.extract_spans({"book": paragraph["book"], "text": sentence})
+        cues = {}
+        for kind, matches in spans.items():
+            labels = []
+            for position, label in matches:
+                if label in labels:
+                    continue
+                if kind == "emotions" and _DIRECT_NEGATION.search(sentence[:position]):
+                    continue
+                labels.append(label)
+            if labels:
+                cues[kind] = labels
         for label, pattern in CONTEXT_CUES.items():
             if pattern.search(sentence):
                 cues.setdefault("motifs", []).append(label)
@@ -68,8 +110,22 @@ def contextualize(paragraph: dict) -> tuple[dict[str, list[str]], list[str]]:
             if labels:
                 accumulated = facets.setdefault(kind, [])
                 accumulated.extend(label for label in labels if label not in accumulated)
-        names = cues.get("characters", [])
-        if len(names) == 1:
-            linked = cues.get("actions", []) + cues.get("emotions", [])
-            links.extend(f"{names[0]} / {label}" for label in linked)
+        links.extend(actor_links(spans))
     return facets, list(dict.fromkeys(links))
+
+
+def actor_links(spans, window: int = 60) -> list[str]:
+    """Pair each action with the nearest character before and after it."""
+    characters = spans.get("characters", [])
+    actions = spans.get("actions", [])
+    if not characters or not actions:
+        return []
+    links = []
+    for position, action in actions:
+        before = [c for c in characters if c[0] < position and position - c[0] <= window]
+        after = [c for c in characters if c[0] > position and c[0] - position <= window]
+        if before:
+            links.append(f"{before[-1][1]} > {action}")
+        if after:
+            links.append(f"{action} > {after[0][1]}")
+    return links

@@ -5,11 +5,12 @@ Explore English passages from *Alice's Adventures in Wonderland*,
 
 Open the [3D paragraph demo](../demo/index.html) or follow the full-text build instructions below.
 
-The 3D map gives the four cue categories equal weight in the main part of its
-feature vector. A small additional component uses characters and actions or
-emotions mentioned in the same sentence. Passages with the same feature
-profile share a point. The reader shows the original passage, its chapter,
-and matched cues. Passages without a matched cue remain searchable.
+The 3D map gives each cue block equal weight: characters, actions, emotions,
+contexts, and directed actor links such as `Alice > Running and Chasing`,
+which separate acting from being acted on. A configurable share of text
+similarity (default 15%, `--blend`) breaks ties between passages with
+identical cues. The reader shows the original passage,
+its chapter, matched cues, and actor links. Passages without a matched cue remain searchable.
 
 ## Try the demo
 
@@ -43,8 +44,11 @@ Use Python 3.10 or later.
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install numpy scikit-learn umap-learn
+python -m pip install -r requirements.txt
 ```
+
+`requirements.txt` pins UMAP. Without it the builder falls back to t-SNE and
+warns on stderr; the map will not match a build made with UMAP.
 
 Provide UTF-8 copies of your source texts. For the two Alice books, supply
 one JSON list per book or an object containing a `paragraphs` list. A record
@@ -75,8 +79,17 @@ python build.py build \
   --alice inputs/alice.json \
   --looking-glass inputs/looking-glass.json \
   --orwell inputs/nineteen-eighty-four.txt \
+  --reducer umap --seed 42 --blend 0.15 \
   --output dist/index.html
 ```
+
+`--blend` is the share of text similarity used to separate passages whose cue
+sets are identical; `0` keeps the pure cue space. `--reducer` accepts `umap`,
+`tsne`, `pca`, or `auto` (the default, which tries UMAP first). Pin the reducer when comparing builds: the map coordinates are
+specific to one layout method and seed, not to the cue vectors alone. Each run
+prints the share of five-nearest neighbours retained in 3D and the Spearman
+correlation between feature-space and 3D distances, and stores both in the
+page metadata for reporting.
 
 Open `dist/index.html` in a browser. You can supply any one, two, or all
 three books. The generated page runs offline and contains the supplied

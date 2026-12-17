@@ -27,10 +27,17 @@ function bookColor(b) { return BOOK_COLORS[b] || FALLBACK_COLOR; }
 
 /* Center the map and scale all axes equally to preserve distances. */
 var mapped = coords.filter(Boolean);
+function pointKey(i) {
+  /* Prefer the cue-profile id, which is exact; fall back to the coordinates so
+     older data files that lack the field still group correctly. */
+  var profile = paras[i] && paras[i].point;
+  if (profile !== null && profile !== undefined) { return 'p' + profile; }
+  return coords[i] ? 'c' + coords[i].join(',') : null;
+}
 var passagesByPoint = new Map();
 coords.forEach(function (point, i) {
   if (!point) { return; }
-  var key = point.join(',');
+  var key = pointKey(i);
   if (!passagesByPoint.has(key)) { passagesByPoint.set(key, []); }
   passagesByPoint.get(key).push(i);
 });
@@ -41,6 +48,11 @@ var center = [0, 1, 2].map(function (axis) {
 });
 var positions = coords.map(function (point) {
   return point && point.map(function (coordinate, axis) { return coordinate - center[axis]; });
+});
+var pointScales = coords.map(function (point, i) {
+  if (!point) { return 1; }
+  var count = (passagesByPoint.get(pointKey(i)) || []).length;
+  return Math.min(2.2, 1 + 0.4 * Math.log2(count || 1));
 });
 var radius = positions.reduce(function (max, point) {
   return point ? Math.max(max, Math.hypot(point[0], point[1], point[2])) : max;
@@ -96,7 +108,7 @@ function draw() {
       x: W / 2 + x * plotScale * perspective,
       y: H / 2 - y * plotScale * perspective,
       depth: depth,
-      radius: pointRadius * perspective,
+      radius: pointRadius * (pointScales[i] || 1) * perspective,
       index: i
     };
     projected[i] = screen;
@@ -434,7 +446,7 @@ var pointCount = $('point-count');
 var pointList = $('point-list');
 var lastPointKey = null;
 function showPointPassages(i) {
-  var key = coords[i] && coords[i].join(',');
+  var key = pointKey(i);
   var passages = (passagesByPoint.get(key) || []).filter(visible);
   pointPassages.hidden = passages.length < 2;
   if (key !== lastPointKey) { pointPassages.open = false; }
@@ -474,19 +486,20 @@ function runSearch() {
   state.results = [];
   var q = searchInput.value.trim().toLowerCase();
   if (!q) { resultsUl.hidden = true; return; }
+  var textMatches = [];
   var tagMatches = [];
-  for (var i = 0; i < N && state.results.length < 50; i++) {
+  for (var i = 0; i < N; i++) {
     if (!visible(i)) { continue; }
     var paragraph = paras[i];
-    if (paragraph.text.toLowerCase().includes(q)) {
-      state.results.push(i);
+    if (paragraph.text.toLowerCase().indexOf(q) !== -1) {
+      if (textMatches.length < 50) { textMatches.push(i); }
     } else if (Object.values(paragraph.signals || {}).flat().some(function (keyword) {
-      return keyword.toLowerCase().includes(q);
+      return keyword.toLowerCase().indexOf(q) !== -1;
     })) {
-      tagMatches.push(i);
+      if (tagMatches.length < 50) { tagMatches.push(i); }
     }
   }
-  state.results = state.results.concat(tagMatches).slice(0, 50);
+  state.results = textMatches.concat(tagMatches).slice(0, 50);
   state.results.forEach(function (i) {
     var li = document.createElement('li');
     li.appendChild(makeResultLink(i));
@@ -560,7 +573,20 @@ if (similarList) {
 /* ---------- Initialization ---------- */
 var methodNote = $('method-note');
 if (methodNote) {
-  methodNote.textContent = mapped.length + ' passages mapped by characters, actions, emotions, and contexts.';
+  var projection = DATA.projection || {};
+  var features = DATA.features || {};
+  var reducerNames = { umap: 'UMAP', tsne: 't-SNE', pca: 'PCA' };
+  var reducerName = reducerNames[projection.reducer] || '3D';
+  var blend = features.blend || 0;
+  var featuresLabel = blend > 0
+    ? 'cues + ' + Math.round(blend * 100) + '% text'
+    : 'cues only';
+  methodNote.textContent = mapped.length + ' passages mapped by characters, actions, '
+    + 'emotions, and contexts (' + featuresLabel + ', ' + reducerName + ' layout).';
+  if (projection.knn_retention != null) {
+    methodNote.textContent += ' Neighbour retention '
+      + Math.round(projection.knn_retention * 100) + '%.';
+  }
   if (mapped.length < N) {
     methodNote.textContent += ' Search to read the remaining ' + (N - mapped.length) + ' passages.';
   }

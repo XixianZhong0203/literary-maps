@@ -1,0 +1,6 @@
+# Runtime for the paragraph map (build.py, tests).
+# Pinned so a rebuild keeps the same 3D layout.
+numpy>=1.24,<3
+scipy>=1.10,<2
+scikit-learn>=1.3,<2
+umap-learn>=0.5.3,<0.7

@@ -6,11 +6,12 @@ interactive three-dimensional maps.
 | Workflow | Unit of analysis | Corpus | Features and layout | Start here |
 | --- | --- | --- | --- | --- |
 | Character Embeddings | Character | Wonderland pilot, with a separate three-book rebuild | Average normalized Gemini passage embeddings. Compare PCA, UMAP, and radial PCA against cosine neighborhoods. | [Build guide](character-embeddings/README.md) · [Wonderland demo](demo/characters.html) |
-| Paragraph Atlas | Paragraph or shared cue profile | Wonderland, Looking-Glass, and Nineteen Eighty-Four | Match characters, actions, emotions, context, and sentence-level co-mentions. Project the unique profiles into 3D. | [Build guide](paragraph-atlas/docs/paragraph-atlas.md) · [Illustrative demo](paragraph-atlas/demo/index.html) |
+| Paragraph Atlas | Paragraph or shared cue profile | Wonderland, Looking-Glass, and Nineteen Eighty-Four | Match narrative cues and directed actor links. Use text similarity to separate matching cue profiles and report projection fidelity. | [Build guide](paragraph-atlas/docs/paragraph-atlas.md) · [Illustrative demo](paragraph-atlas/demo/index.html) |
 | Alice Paragraph Atlas | Paragraph or shared cue profile | Wonderland and Looking-Glass | Apply the same narrative cue method to the two Carroll novels, with a dedicated EPUB preparation command and an offline site. | [Build guide](alice-paragraph-atlas/README.md) |
 
-The two paragraph workflows share an analytical method. Each uses UMAP
-when available and suitable, with t-SNE and PCA as fallbacks. In both
+The two paragraph workflows share a narrative-cue approach. The three-book
+workflow supports explicit reducer selection and reports layout fidelity.
+The Alice edition uses automatic UMAP, t-SNE, or PCA selection. In both
 workflows, cross-book recommendations use TF-IDF and truncated SVD by default,
 or user-supplied embeddings. The recommendation vectors do not determine the
 map coordinates.
@@ -23,7 +24,6 @@ Download and open the demo HTML files locally to use the interactive controls.
 ## Provenance
 
 - Character Embeddings and Paragraph Atlas were migrated from
-  `XixianZhong0203/paragraph-atlas` at `cd04ec3`. The local narrative
-  cue cleanup was carried forward into the three-book workflow.
+  `XixianZhong0203/paragraph-atlas` at `3798f37`, the final upstream main revision.
 - Alice Paragraph Atlas was migrated from
   `XixianZhong0203/alice-paragraph-atlas` at `8d4097e`.

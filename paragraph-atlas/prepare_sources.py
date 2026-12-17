@@ -11,6 +11,7 @@ objects: {id, chapter, paragraph, source, text}.
 import argparse
 import json
 import re
+import sys
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
@@ -22,7 +23,9 @@ SKIP_TAGS = {"script", "style", "head", "title", "meta", "link", "nav", "a"}
 CHAPTER_MARKER_RE = re.compile(
     r"^\s*chapter\s+([IVXLCDM]+)\s*\.?\s*(.*)$", re.IGNORECASE
 )
-TOC_NAME_RE = re.compile(r"(toc|nav|contents|index)", re.IGNORECASE)
+TOC_NAME_RE = re.compile(
+    r"(?:^|/)(?:toc|nav|contents)(?:[^/]*)\.x?html?$", re.IGNORECASE
+)
 GUTENBERG_STOP_RE = re.compile(
     r"(\*\*\*\s*)?(START|END)\s+OF\s+(THE\s+)?PROJECT\s+GUTENBERG"
     r"|\*\*\*\s*(START|END)\s+OF\b",
@@ -159,12 +162,35 @@ def _inline_text(node):
     return "".join(out)
 
 
-def extract_blocks(node, out, has_link_ancestor=False):
-    """Yield (text, in_link) for every block-level element, avoiding nesting dupes."""
+def _text_without_links(node):
+    """Render a node's text while ignoring the contents of anchors."""
+    out = []
+
+    def walk(n):
+        if isinstance(n, str):
+            out.append(n)
+            return
+        if n.tag == "a":
+            return
+        for c in n.children:
+            walk(c)
+
+    walk(node)
+    return " ".join("".join(out).split())
+
+
+def _link_only(node):
+    """True when all of a block's text sits inside anchors, as in a table of contents."""
+    text = " ".join(_inline_text(node).split())
+    return bool(text) and not _text_without_links(node)
+
+
+def extract_blocks(node, out):
+    """Collect block-level text, skipping nested duplicates and link-only rows."""
     for child in node.children:
         if isinstance(child, str):
             continue
-        if child.tag in SKIP_TAGS and child.tag not in ("blockquote",):
+        if child.tag in SKIP_TAGS:
             continue
         if child.tag in BLOCK_TAGS:
             nested = any(
@@ -173,23 +199,13 @@ def extract_blocks(node, out, has_link_ancestor=False):
             )
             if nested:
                 # recurse into children; do not emit this container as one block
-                extract_blocks(child, out, has_link_ancestor)
+                extract_blocks(child, out)
             else:
-                text = _inline_text(child).strip()
-                if text:
-                    out.append((text, has_link_ancestor))
+                text = " ".join(_inline_text(child).split())
+                if text and not _link_only(child):
+                    out.append(text)
         else:
-            extract_blocks(child, out, has_link_ancestor)
-
-
-def has_link_descendant(node):
-    for child in node.children:
-        if isinstance(child, Node):
-            if child.tag == "a":
-                return True
-            if has_link_descendant(child):
-                return True
-    return False
+            extract_blocks(child, out)
 
 
 # ------------------------------------------------------------------ EPUB/OPF
@@ -247,13 +263,17 @@ def epub_paragraphs(epub_path, book):
     with zipfile.ZipFile(epub_path) as archive:
         for href in spine:
             source = resolve_href(href, prefix)
-            html = archive.read(source).decode("utf-8", "replace")
+            if TOC_NAME_RE.search(source):
+                continue  # navigation documents are not novel text
+            try:
+                html = archive.read(source).decode("utf-8", "replace")
+            except KeyError:
+                print(f"warning: {epub_path}: missing spine document {source}",
+                      file=sys.stderr)
+                continue
             blocks = []
             extract_blocks(build_tree(html), blocks)
-            for block, in_link in blocks:
-                if in_link:
-                    continue
-                text = " ".join(block.split())
+            for text in blocks:
                 if GUTENBERG_STOP_RE.search(text):
                     if chapter_number:
                         return records
