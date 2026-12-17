@@ -1,4 +1,4 @@
-"""Extract and vectorize narrative cues from the two novels."""
+"""Extract and vectorize narrative cues from the three novels."""
 
 import re
 
@@ -43,6 +43,21 @@ CHARACTERS = {
         "Gnat": r"Gnat",
         "Haigha and Hatta": r"Haigha|Hatta",
         "Dinah": r"Dinah",
+    },
+    "orwell": {
+        "Winston": r"Winston|Smith",
+        "Julia": r"Julia",
+        "O'Brien": r"O['’]Brien",
+        "Big Brother": r"Big Brother",
+        "Goldstein": r"(?:Emmanuel )?Goldstein",
+        "Charrington": r"Charrington",
+        "Syme": r"Syme",
+        "Parsons": r"Parsons",
+        "Katharine": r"Katharine",
+        "Ampleforth": r"Ampleforth",
+        "Rutherford": r"Rutherford",
+        "Martin": r"Martin",
+        "Jones and Aaronson": r"Jones|Aaronson",
     },
 }
 

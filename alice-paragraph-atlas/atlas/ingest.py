@@ -6,9 +6,18 @@ from pathlib import Path
 BOOKS = {
     "alice": {"title": "Alice’s Adventures in Wonderland", "order": 0},
     "looking-glass": {"title": "Through the Looking-Glass", "order": 1},
+    "orwell": {"title": "Nineteen Eighty-Four", "order": 2},
 }
 
 _WS = re.compile(r"\s+")
+_PART = re.compile(r"^PART\s+(ONE|TWO|THREE)\b", re.IGNORECASE)
+_CHAPTER = re.compile(r"^Chapter\s+(\d+)", re.IGNORECASE)
+# Stop at the Newspeak appendix or the Project Gutenberg footer.
+_STOP = re.compile(
+    r"^(The Principles of Newspeak|End of (?:this |the )?Project Gutenberg)",
+    re.IGNORECASE,
+)
+
 
 
 def _clean(text: str) -> str:
@@ -48,3 +57,81 @@ def load_json_paragraphs(path: str, book: str) -> list:
             }
         )
     return out
+
+
+def load_orwell_txt(path: str) -> list:
+    """Read the novel body by part and chapter, with blank lines between paragraphs."""
+    raw = Path(path).read_text(encoding="utf-8")
+    lines = raw.splitlines()
+
+    records = []
+    part = ""
+    chapter_no = 0          # Current chapter number, or zero before a chapter begins.
+    chapter_label = ""
+    buf = []                # Lines belonging to the current paragraph.
+
+    def flush():
+        text = _clean(" ".join(buf))
+        buf.clear()
+        if not text:
+            return
+        if chapter_no == 0:
+            return  # Omit material between a part heading and its first chapter.
+        records.append(
+            {
+                "id": f"orwell-{len(records) + 1:05d}",
+                "book": "orwell",
+                "title": BOOKS["orwell"]["title"],
+                "part": part,
+                "chapter": chapter_label,
+                "paragraph": _per_chapter_count(chapter_label, records) + 1,
+                "text": text,
+            }
+        )
+
+    started = False
+    for line in lines:
+        stripped = line.strip()
+
+        m_part = _PART.match(stripped)
+        if m_part:
+            flush()
+            part = stripped.upper()
+            chapter_no = 0
+            chapter_label = ""
+            started = True
+            continue
+
+        m_chap = _CHAPTER.match(stripped)
+        if m_chap:
+            if _STOP.match(stripped):
+                break
+            flush()
+            chapter_no = int(m_chap.group(1))
+            chapter_label = f"{part} · Chapter {chapter_no}" if part else f"Chapter {chapter_no}"
+            started = True
+            continue
+
+        if not started:
+            continue
+
+        if _STOP.match(stripped):
+            break
+
+        if not stripped:
+            flush()
+            continue
+
+        buf.append(stripped)
+
+    flush()
+    return records
+
+
+def _per_chapter_count(chapter_label: str, records: list) -> int:
+    """Count previously recorded passages in this chapter."""
+    n = 0
+    for r in records:
+        if r["chapter"] == chapter_label:
+            n += 1
+    return n

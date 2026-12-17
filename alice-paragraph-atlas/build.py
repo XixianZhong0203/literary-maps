@@ -3,11 +3,11 @@
 
 Examples:
   # Export normalized paragraph JSON for an external embedding model.
-  python3 build.py export-paragraphs --alice a.json --looking-glass l.json \
+  python3 build.py export-paragraphs --alice a.json --looking-glass l.json --orwell 1984.txt \
       --out paragraphs.json
 
   # Use local TF-IDF and TruncatedSVD features for cross-book recommendations.
-  python3 build.py build --alice a.json --looking-glass l.json \
+  python3 build.py build --alice a.json --looking-glass l.json --orwell 1984.txt \
       --output dist/index.html
 
   # Use a NumPy embedding file with the same row order as the export.
@@ -29,6 +29,8 @@ def _merge(args) -> list:
         paragraphs += ingest.load_json_paragraphs(args.alice, "alice")
     if args.looking_glass:
         paragraphs += ingest.load_json_paragraphs(args.looking_glass, "looking-glass")
+    if args.orwell:
+        paragraphs += ingest.load_orwell_txt(args.orwell)
     if not paragraphs:
         raise SystemExit("No paragraphs were found. Supply at least one book.")
     seen = set()
@@ -51,7 +53,7 @@ def cmd_export_paragraphs(args):
 def cmd_build(args):
     paragraphs = _merge(args)
     print(f"Loaded paragraphs: {len(paragraphs)}")
-    for book in ("alice", "looking-glass"):
+    for book in ingest.BOOKS:
         n = sum(1 for p in paragraphs if p["book"] == book)
         print(f"  {ingest.BOOKS[book]['title']}: {n}")
 
@@ -94,7 +96,7 @@ def cmd_build(args):
     data = {
         "books": [
             {"id": b, "title": ingest.BOOKS[b]["title"], "order": ingest.BOOKS[b]["order"]}
-            for b in ("alice", "looking-glass")
+            for b in ingest.BOOKS
             if any(p["book"] == b for p in paragraphs)
         ],
         "method": "narrative-signals",
@@ -123,6 +125,7 @@ def main(argv=None):
     def add_book_args(p):
         p.add_argument("--alice", help="Wonderland JSON (list or paragraphs property)")
         p.add_argument("--looking-glass", help="Looking-Glass JSON (list or paragraphs property)")
+        p.add_argument("--orwell", help="Nineteen Eighty-Four text file (UTF-8)")
 
     p_exp = sub.add_parser("export-paragraphs", help="Export normalized paragraph JSON")
     add_book_args(p_exp)

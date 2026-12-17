@@ -1,7 +1,7 @@
 # Paragraph Atlas Method Guide
 
-Explore English passages from *Alice's Adventures in Wonderland*
-and *Through the Looking-Glass*.
+Explore English passages from *Alice's Adventures in Wonderland*,
+*Through the Looking-Glass*, and *Nineteen Eighty-Four*.
 
 The 3D map gives the four cue categories equal weight in the main part of its
 feature vector. A small additional component uses characters and actions or
@@ -30,7 +30,9 @@ Full publication details are listed in [References](#references).
 
 ## Prepare the JSON inputs
 
-The extractor reads locally available EPUB copies and writes UTF-8 JSON:
+The extractor reads local Carroll EPUBs and writes UTF-8 JSON. Pass Orwell
+as a UTF-8 text file directly to the builder. It uses part and chapter
+headings and blank lines to identify passages.
 
 ```bash
 python prepare_sources.py \
@@ -55,6 +57,7 @@ pip install numpy scikit-learn umap-learn
 python build.py build \
   --alice data/alice.json \
   --looking-glass data/looking-glass.json \
+  --orwell path/to/1984.txt \
   --output dist/index.html
 ```
 
@@ -68,6 +71,7 @@ To export the paragraph records instead of building the page:
 python build.py export-paragraphs \
   --alice data/alice.json \
   --looking-glass data/looking-glass.json \
+  --orwell path/to/1984.txt \
   --out paragraphs.json
 ```
 
@@ -113,6 +117,7 @@ To use custom embeddings for the recommendations:
 python build.py build \
   --alice data/alice.json \
   --looking-glass data/looking-glass.json \
+  --orwell path/to/1984.txt \
   --embeddings embeddings.npy \
   --output dist/index.html
 ```

@@ -18,7 +18,8 @@ var N = Math.min(paras.length, coords.length);
 
 var BOOK_COLORS = {
   'alice': '#3d4a8f',
-  'looking-glass': '#a8502e'
+  'looking-glass': '#a8502e',
+  'orwell': '#3e5c48'
 };
 var FALLBACK_COLOR = '#6b5b4a';
 var FOCUS_COLOR = '#8a6d1f';

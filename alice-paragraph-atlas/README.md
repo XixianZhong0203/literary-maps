@@ -1,9 +1,10 @@
-# Alice Paragraph Atlas
+# Cue-only Paragraph Atlas
 
-An independent, reproducible repository for a paragraph-level analysis of
-two Carroll novels: *Alice's Adventures in Wonderland* and *Through the
-Looking-Glass*. It produces an interactive 3D map of narrative cues in
-each paragraph, with search and book filtering.
+This workflow builds an offline paragraph map for three novels: *Alice's Adventures in Wonderland*, *Through the
+Looking-Glass*, and *Nineteen Eighty-Four*. It produces an interactive 3D map of narrative cues in
+each paragraph, with search and book filtering. A verified three-book
+build retained 2,939 searchable paragraphs, of which 2,352 were mapped.
+Counts depend on the source editions.
 
 | Method | Unit of analysis | Research question | Build guide |
 | --- | --- | --- | --- |
@@ -11,9 +12,9 @@ each paragraph, with search and book filtering.
 
 ## Method overview
 
-**Input:** Paragraph JSON for *Alice's Adventures in Wonderland* and
-*Through the Looking-Glass*. The source preparation command extracts the
-JSON from local EPUB editions.
+**Input:** Paragraph JSON for the Carroll novels and a UTF-8 text edition
+of *Nineteen Eighty-Four*. The source preparation command extracts the
+Carroll JSON from local EPUB editions.
 
 **Method:** Represent each paragraph by its matched character, action,
 emotion, and context cues. The feature vector also gives a small weight to
@@ -38,7 +39,7 @@ source .venv/bin/activate
 pip install numpy scikit-learn umap-learn
 ```
 
-Extract the two books:
+Extract the two Carroll books:
 
 ```sh
 python prepare_sources.py \
@@ -53,10 +54,15 @@ extractor is standard-library only; the JSON records carry `id`,
 
 ## Build the atlas
 
+Supply a local UTF-8 copy of *Nineteen Eighty-Four* with part and chapter
+headings and blank lines between paragraphs. Each book flag is optional;
+pass at least one. Cross-book recommendations require two or more books.
+
 ```sh
 python build.py build \
   --alice data/alice.json \
   --looking-glass data/looking-glass.json \
+  --orwell path/to/1984.txt \
   --output dist/index.html
 ```
 
@@ -68,6 +74,7 @@ paragraphs as data:
 python build.py export-paragraphs \
   --alice data/alice.json \
   --looking-glass data/looking-glass.json \
+  --orwell path/to/1984.txt \
   --out paragraphs.json
 ```
 
@@ -81,6 +88,6 @@ provides the research citations for the narrative cue method.
 
 ## Source provenance
 
-The source texts are public-domain editions of the two Carroll novels.
-Keep your local copies of the books and any generated full-text builds in
-your working directory; they are not part of this repository.
+Use local source editions and keep the source books and generated full-text
+pages in your working directory. The Orwell reader includes the novel body
+and stops at the Newspeak appendix or ebook footer.
