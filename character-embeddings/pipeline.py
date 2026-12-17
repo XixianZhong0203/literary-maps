@@ -119,7 +119,10 @@ def key_from(path):
 def request(key, endpoint, payload=None):
     # Keep credentials out of process arguments, files, and logs.
     config = 'header = '+json.dumps('x-goog-api-key: '+key)+'\n'
-    args = ['/usr/bin/curl','--silent','--show-error','--connect-timeout','10','--max-time','45','--config','-','--write-out','\nHTTP_STATUS:%{http_code}','https://generativelanguage.googleapis.com/v1beta/'+endpoint]
+    curl = shutil.which('curl')
+    if curl is None:
+        raise RuntimeError('curl is required to fetch new Gemini embeddings.')
+    args = [curl,'--silent','--show-error','--connect-timeout','10','--max-time','45','--config','-','--write-out','\nHTTP_STATUS:%{http_code}','https://generativelanguage.googleapis.com/v1beta/'+endpoint]
     if payload is not None:
         args += ['--header','Content-Type: application/json','--data-binary',json.dumps(payload)]
     p = subprocess.run(args,input=config,text=True,capture_output=True)

@@ -163,7 +163,7 @@ def cmd_build(args):
         print(f"Wrote {out} ({len(html.encode('utf-8')) / 1024:.0f} KB)")
 
 
-def main(argv=None):
+def main(argv=None, *, default_blend=0.15):
     ap = argparse.ArgumentParser(description="Build Paragraph Atlas")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -185,9 +185,9 @@ def main(argv=None):
                          choices=("auto", "umap", "tsne", "pca"),
                          help="3D layout method; auto tries UMAP, then t-SNE, then PCA")
     p_build.add_argument("--seed", type=int, default=42, help="Random seed for the 3D layout")
-    p_build.add_argument("--blend", type=float, default=0.15, metavar="W",
+    p_build.add_argument("--blend", type=float, default=default_blend, metavar="W",
                          help="Share of text similarity used to break ties between "
-                              "identical cue sets (default: 0.15; 0 keeps pure cues)")
+                              "identical cue sets (default: %(default)s; 0 keeps pure cues)")
     p_build.set_defaults(func=cmd_build)
 
     args = ap.parse_args(argv)

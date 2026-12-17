@@ -11,6 +11,22 @@ The same passage may be evidence for several characters. Their distance
 reflects the selected text and can be affected by shared passages, alias
 matches, and the number of passages selected.
 
+## How much comes from shared passages?
+
+Of 231 distinct character pairs, 68 (29.4%) share evidence. Every character's
+nearest cosine neighbor shares a passage, as do all 66 directed top-three
+links. A baseline ranking by Jaccard similarity of passage IDs
+(intersection divided by union) matches 51 of those 66 links. Pairwise
+Jaccard and cosine similarity have a Spearman correlation of 0.766. Exact
+ranking ties use roster order.
+
+As a control, the builder removes every passage assigned to more than one
+character. Only seven characters retain evidence, across eight passages.
+On that same seven-character roster, the original and unshared-only
+rankings agree on 13 of 21 top-three links. This subset does not establish
+how the remaining characters would compare with independent evidence.
+The map describes the selected evidence sets and their overlap.
+
 ## Rebuild the Wonderland pilot offline
 
 From the combined repository root, use Python 3.14 for the pinned research
@@ -30,13 +46,16 @@ network access after installation. The analysis writes the cosine similarity
 matrix and per-character projection metrics under `character-embeddings/data/`
 and an English summary to `character-embeddings/REPORT.md`.
 
-### Published pilot results
+### Reference pilot results on Python 3.14
 
 | 3D layout | Mean retention of the three nearest neighbors | Trustworthiness | Spearman correlation of pairwise distances |
 | --- | ---: | ---: | ---: |
 | PCA | 62.1% | 0.876 | 0.777 |
 | UMAP | 65.2% | 0.909 | 0.652 |
 | Radial PCA | 47.0% | 0.815 | 0.499 |
+
+UMAP results can vary with the Python and numerical-library environment.
+These are reference measurements for the documented environment and seed 42.
 
 The reference neighborhoods use cosine distance in the original space.
 The projected neighborhoods use Euclidean distance in 3D. Radial PCA
@@ -70,7 +89,9 @@ embeddings.
 
 ## Three-book map
 
-The original 113-character map can be extracted from the upstream Git
+The complete 113-character run is not reproducible from the public clone
+alone. Its exact source editions and additional embedding cache are not
+bundled. The original export can be extracted from the archived upstream Git
 archive by running:
 
 ```sh

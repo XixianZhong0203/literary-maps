@@ -48,7 +48,7 @@ _WORD_BEFORE = re.compile(r"([A-Za-z][A-Za-z.]*)$")
 
 _DIRECT_NEGATION = re.compile(
     r"\b(?:not|never|no longer|no|hardly|scarcely|barely)(?!\s+only\b)"
-    r"\s+(?:\w+\s+){0,2}$",
+    r"\s+(?:(?:the least bit|in the least)\s+|(?:\w+\s+){0,2})$",
     re.IGNORECASE,
 )
 

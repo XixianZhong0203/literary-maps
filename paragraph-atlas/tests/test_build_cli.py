@@ -1,6 +1,8 @@
 """End-to-end CLI smoke tests on the bundled example passages."""
 import json
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +42,17 @@ class BuildTests(unittest.TestCase):
         for paragraph in data["paragraphs"]:
             self.assertIn("point", paragraph)
             self.assertIsNotNone(data["coords"][paragraph["point"]])
+
+    def test_cue_only_entry_point_matches_shared_blend_zero(self):
+        wrapper = ROOT.parent / "alice-paragraph-atlas" / "build.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            direct = Path(tmp) / "direct.html"
+            wrapped = Path(tmp) / "wrapped.html"
+            args = ["build", *BOOKS, "--reducer", "pca"]
+            build.main([*args, "--blend", "0", "--output", str(direct)])
+            subprocess.run([sys.executable, str(wrapper), *args, "--output", str(wrapped)],
+                           check=True, cwd=wrapper.parent, capture_output=True)
+            self.assertEqual(wrapped.read_bytes(), direct.read_bytes())
 
     def test_blend_zero_keeps_cue_vectors(self):
         cue = np.array([[1.0, 0.0], [1.0, 0.0]])

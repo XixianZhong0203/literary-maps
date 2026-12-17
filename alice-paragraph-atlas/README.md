@@ -1,10 +1,8 @@
 # Cue-only Paragraph Atlas
 
-This workflow builds an offline paragraph map for three novels: *Alice's Adventures in Wonderland*, *Through the
+This entry point runs the shared Paragraph Atlas with `--blend 0` for three novels: *Alice's Adventures in Wonderland*, *Through the
 Looking-Glass*, and *Nineteen Eighty-Four*. It produces an interactive 3D map of narrative cues in
-each paragraph, with search and book filtering. A verified three-book
-build retained 2,939 searchable paragraphs, of which 2,352 were mapped.
-Counts depend on the source editions.
+each paragraph, with search and book filtering.
 
 | Method | Unit of analysis | Research question | Build guide |
 | --- | --- | --- | --- |
@@ -18,7 +16,7 @@ Carroll JSON from local EPUB editions.
 
 **Method:** Represent each paragraph by its matched character, action,
 emotion, and context cues. The feature vector also gives a small weight to
-characters and actions or emotions mentioned in the same sentence. Project
+ordered character and action mentions in the same sentence. Project
 these features into three dimensions. The original paragraphs remain
 searchable and can be read alongside their matched cues.
 
@@ -48,7 +46,7 @@ python prepare_sources.py \
   --output-dir data
 ```
 
-This writes `data/alice.json` and `data/looking-glass.json`. The
+This writes `data/alice.json` and `data/looking-glass.json`. The shared
 extractor is standard-library only; the JSON records carry `id`,
 `chapter`, and `text` fields, and the builder fills in missing IDs.
 

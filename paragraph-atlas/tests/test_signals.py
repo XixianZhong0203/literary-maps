@@ -48,5 +48,19 @@ class FacetExtractionTests(unittest.TestCase):
         self.assertNotIn("characters", cues)
 
 
+class SpecificityTests(unittest.TestCase):
+    def test_unqualified_titles_do_not_assign_a_color(self):
+        cues = signals.extract({
+            "book": "looking-glass",
+            "text": "The Queen greeted the King and the White Queen.",
+        })
+        self.assertEqual(set(cues["characters"]),
+                         {"Queen (unspecified)", "King (unspecified)", "White Queen"})
+
+    def test_common_words_do_not_trigger_themes(self):
+        cues = signals.extract({"book": "orwell", "text": "Words, work, plans and rules."})
+        self.assertFalse(cues.get("motifs"))
+
+
 if __name__ == "__main__":
     unittest.main()

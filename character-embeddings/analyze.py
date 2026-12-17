@@ -10,6 +10,7 @@ from scipy.stats import spearmanr
 from sklearn.decomposition import PCA
 from sklearn.manifold import trustworthiness
 from umap import UMAP
+from overlap import evaluate_overlap
 from pipeline import ROOT, DATA, MODEL, cache_path, load, load_selection, save
 
 def normalize(x):
@@ -44,6 +45,7 @@ def neighbors(dist):
     np.fill_diagonal(dist,np.inf)
     return np.argsort(dist,axis=1,kind='stable')[:,:k]
 high_nn=neighbors(high_dist)
+overlap = evaluate_overlap(names, selection["memberships"], vectors, similarity, k)
 pca=PCA(n_components=3,svd_solver='full')
 Y=pca.fit_transform(X)
 umap=UMAP(n_components=3,n_neighbors=min(5,len(names)-1),min_dist=0.2,metric='cosine',random_state=42,n_jobs=1,compatibility_layout=True)
@@ -62,7 +64,7 @@ for method,coords in layouts.items():
         shared={names[j]:sorted(set(selection['memberships'][n])&set(selection['memberships'][names[j]])) for j in high_nn[i]}
         per_character.append({'name':n,'retention':scores[i],'high_dim_neighbors':[{'name':names[j],'cosine':float(similarity[i,j]),'shared_passages':shared[names[j]]} for j in high_nn[i]],'projected_neighbors':[names[j] for j in nn[i]],'lost':[names[j] for j in high_nn[i] if j not in nn[i]],'introduced':[names[j] for j in nn[i] if j not in high_nn[i]]})
     metrics[method]={'k':k,'mean_neighbor_retention':float(np.mean(scores)),'trustworthiness':float(trustworthiness(X,coords,n_neighbors=k,metric='cosine')),'pairwise_distance_spearman':float(spearmanr(high_dist[pairs],dist[pairs]).statistic),'per_character':per_character}
-save(DATA/'analysis.json',{'model':MODEL,'dimension':X.shape[1],'n_characters':len(names),'pca_explained_variance_ratio':pca.explained_variance_ratio_.tolist(),'metrics':metrics,'coordinates':{m:c.tolist() for m,c in layouts.items()},'character_order':names,'tie_note':'Exact distance ties use roster order; shared evidence can create identical or nearly identical vectors.'})
+save(DATA/'analysis.json',{'model':MODEL,'dimension':X.shape[1],'n_characters':len(names),'pca_explained_variance_ratio':pca.explained_variance_ratio_.tolist(),'metrics':metrics,'evidence_overlap':overlap,'coordinates':{m:c.tolist() for m,c in layouts.items()},'character_order':names,'tie_note':'Exact distance ties use roster order; shared evidence can create identical or nearly identical vectors.'})
 
 evidence={n:[passages[p] for p in selection['memberships'][n]] for n in names}
 fig=go.Figure()
@@ -111,7 +113,9 @@ summary {{ cursor: pointer; }}
    Drag to rotate, scroll to zoom, and select a character to read its evidence.
    Use the layout menu to compare PCA, UMAP, and radial PCA.</p>
 <p>Distance reflects the selected evidence. Characters can share passages,
-   and short evidence sets yield less stable comparisons.</p>
+   and short evidence sets yield less stable comparisons. In this pilot,
+   {overlap["top_k_sharing"]} of {overlap["top_k_total"]} original-space
+   neighbor links join characters who share a passage.</p>
 {table}
 {plot}
 <section id="evidence">Select a character or open its evidence below.</section>
@@ -143,7 +147,9 @@ for method, values in metrics.items():
         f'| {method} | {values["mean_neighbor_retention"]:.1%} | '
         f'{values["trustworthiness"]:.3f} | {values["pairwise_distance_spearman"]:.3f} |'
     )
-lines.extend(['', '## Evidence by character', ''])
+lines.extend(['', '## Evidence overlap', '', 'Exact Jaccard ties use roster order.', '',
+              '```json', json.dumps(overlap, indent=2), '```',
+              '', '## Evidence by character', ''])
 for name in names:
     line = ', '.join(row['id'] for row in evidence[name])
     lines.append(f'- {name}: {line}')
@@ -160,6 +166,7 @@ if log.is_file():
 (ROOT / 'REPORT.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 print(json.dumps({
     'dimension': X.shape[1],
+    'evidence_overlap': overlap,
     'pca_variance': float(sum(pca.explained_variance_ratio_)),
     'metrics': {
         method: {key: value for key, value in data.items() if key != 'per_character'}

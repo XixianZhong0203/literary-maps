@@ -22,12 +22,13 @@ Each build guide lists the input files, commands, and output locations.
 
 ### Character Embeddings
 
-The Wonderland pilot uses 24 distinct passages assigned to 22 characters.
-Each passage is encoded as a 3,072-dimensional vector using
-`gemini-embedding-001`. The builder normalizes each passage vector, averages
-the vectors assigned to each character with equal weight, and normalizes the
-result. Characters close in the original cosine space have similar selected
-evidence. Shared passages and uneven evidence counts can affect the result.
+The Wonderland pilot averages normalized Gemini embeddings of 24 selected
+passages assigned to 22 characters. Its distances describe overlap and
+similarity among those evidence sets. Of 231 character pairs, 68 share a
+passage. All 66 directed top-three cosine neighbor links join characters who
+share evidence. Ranking by passage-set Jaccard similarity reproduces 51 of
+those 66 links. An unshared-evidence-only comparison retained 7 characters
+and 8 passages, which limits what can be concluded about the full roster.
 
 The viewer lets you switch between PCA, UMAP, and radial PCA and inspect
 each character's source evidence. Radial PCA rescales the centered PCA
@@ -58,19 +59,11 @@ and distance rank correlation when enough profiles are available.
 
 ### Cue-only Paragraph Atlas
 
-This workflow reads the two Carroll EPUBs and a UTF-8 text edition of
-*Nineteen Eighty-Four*. It builds the map from narrative cues and
-sentence-level co-mentions. It projects unique cue profiles with UMAP,
-t-SNE, or PCA selected automatically. Paragraphs with the same cue profile
-share a point. Each input is optional, so this builder also supports the
-original two-book corpus.
-
-In both paragraph viewers, you can filter by book, search the original text,
-inspect the cues behind a point, and find similar passages in the other
-books. Paragraphs without recognized cues remain searchable. Cross-book
-recommendations rank text vectors separately from the 3D distance. The
-cue-only workflow uses those vectors for recommendations. The configurable
-Paragraph Atlas also uses them in the map when its blend is above zero.
+The cue-only entry point runs the same extractor, cue rules, viewer, and
+projection code as Paragraph Atlas with `--blend 0`. It accepts the same
+three books and groups paragraphs with identical cue vectors. Both modes
+rank cross-book recommendations separately using text similarity. Only a
+nonzero blend adds those text vectors to the map coordinates.
 
 ## Repository contents
 
@@ -78,8 +71,7 @@ Paragraph Atlas also uses them in the map when its blend is above zero.
   evidence selection and embedding cache, and the three-book build scripts.
 - `paragraph-atlas/` contains the three-book paragraph builder, illustrative
   inputs, a standalone demo, and automated tests.
-- `alice-paragraph-atlas/` contains the Carroll EPUB extractor, Orwell text
-  reader, cue-only paragraph builder, and viewer. The source EPUBs and generated full-text page are
+- `alice-paragraph-atlas/` contains the cue-only entry point and its build guide. The source EPUBs and generated full-text page are
   local build inputs and outputs.
 - [Offline character discovery](docs/offline-character-discovery.md) explains
   how to generate a candidate character list and review evidence before
@@ -90,3 +82,11 @@ Paragraph Atlas also uses them in the map when its blend is above zero.
 Character Embeddings and the three-book Paragraph Atlas were migrated from
 `XixianZhong0203/paragraph-atlas` at `3798f37`. The cue-only workflow began as the Alice-only build migrated from `XixianZhong0203/alice-paragraph-atlas` at `8d4097e`.
 The build guides record the source editions and research references.
+
+
+## License scope
+
+The MIT license in [paragraph-atlas/LICENSE](paragraph-atlas/LICENSE) covers
+that component. The repository does not currently declare a separate
+license for the character-embedding component or the bundled evidence
+editions.

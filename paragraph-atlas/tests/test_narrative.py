@@ -34,6 +34,16 @@ class NegationTests(unittest.TestCase):
         )
         self.assertNotIn("Joy", facets.get("emotions", []))
 
+    def test_reported_cue_errors(self):
+        cases = [
+            ("looking-glass", "The Queen was not the least bit angry.", "Anger"),
+            ("alice", "I wish to see the Mouse.", "Hope"),
+        ]
+        for book, text, unwanted in cases:
+            with self.subTest(text=text):
+                facets, _ = narrative.contextualize({"book": book, "text": text})
+                self.assertNotIn(unwanted, facets.get("emotions", ()))
+
     def test_unnegated_mention_keeps_the_emotion(self):
         facets, _ = narrative.contextualize(
             {"book": "alice", "text": "She was not sad. Alice was happy."}

@@ -115,6 +115,15 @@ Recommendations rank text vectors directly. The same text vectors also
 contribute to the 3D map when `--blend` is above zero. Use `--blend 0`
 for a cue-only map while retaining text-based recommendations.
 
+## Cue validation
+
+The rules identify explicit patterns. An unqualified Queen or King in
+*Through the Looking-Glass* is recorded as an unspecified title, because
+the matching rule cannot resolve the character's identity. Negation is
+limited to a local window, and the directional links reflect word order.
+The test suite checks known examples. No manually labeled, representative
+test set has been scored, so corpus-level precision and recall are unknown.
+
 ## References
 
 Bamman, D., Underwood, T., & Smith, N. A. (2014). A Bayesian mixed effects
