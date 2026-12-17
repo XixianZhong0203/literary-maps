@@ -111,7 +111,9 @@ similarity. It uses local text features by default. To supply your own
 embeddings, use `build.py export-paragraphs` with the same book arguments and
 `--out paragraphs.json`, encode that JSON in order, then pass the resulting
 NumPy array as `--embeddings embeddings.npy` when building the site.
-Recommendations use those embeddings independently of the 3D map.
+Recommendations rank text vectors directly. The same text vectors also
+contribute to the 3D map when `--blend` is above zero. Use `--blend 0`
+for a cue-only map while retaining text-based recommendations.
 
 ## References
 

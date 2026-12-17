@@ -11,8 +11,9 @@ each paragraph, with search and book filtering.
 
 ## Method overview
 
-**Input:** Full book texts, in JSON or plain text. The atlas covers two
-books: *Alice's Adventures in Wonderland* and *Through the Looking-Glass*.
+**Input:** Paragraph JSON for *Alice's Adventures in Wonderland* and
+*Through the Looking-Glass*. The source preparation command extracts the
+JSON from local EPUB editions.
 
 **Method:** Represent each paragraph by its matched character, action,
 emotion, and context cues. The feature vector also gives a small weight to
