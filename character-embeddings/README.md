@@ -46,8 +46,16 @@ of all pairwise distances.
 
 ### Check evidence against the source
 
-Use the [original Wonderland EPUB from the pinned upstream revision](https://raw.githubusercontent.com/XixianZhong0203/alice-character-embeddings/38809af95d809fd73ddbd74fbddc34f70a5d9c68/data/alice.epub)
-to reproduce the source offsets and the selection. With an active environment:
+Use the original Wonderland EPUB, identified by the SHA-256 below, to
+reproduce the source offsets and the selection. If you have the upstream
+Git archive, extract the exact edition with the command below.
+
+```sh
+git --git-dir=/path/to/alice-character-embeddings.git \
+  show 38809af95d809fd73ddbd74fbddc34f70a5d9c68:data/alice.epub > alice.epub
+```
+
+With an active environment:
 
 ```sh
 python character-embeddings/pipeline.py prepare --epub /path/to/alice.epub
@@ -62,9 +70,15 @@ embeddings.
 
 ## Three-book map
 
-The upstream [three-book export](https://github.com/XixianZhong0203/alice-character-embeddings/blob/38809af95d809fd73ddbd74fbddc34f70a5d9c68/fiction_3d.html)
-contains the original 113-character map. The merged source includes its
-builder and supports rebuilding from your local source texts. First run the
+The original 113-character map can be extracted from the upstream Git
+archive by running:
+
+```sh
+git --git-dir=/path/to/alice-character-embeddings.git \
+  show 38809af95d809fd73ddbd74fbddc34f70a5d9c68:fiction_3d.html > fiction_3d.html
+```
+
+The merged source includes the builder for use with local source texts. First run the
 Wonderland source preparation and analysis above. Then copy your sequel
 EPUB into the local data directory and build the cast audit:
 
@@ -89,7 +103,7 @@ The fetch path reads `GEMINI_API_KEY` from a local
   `8920c32185106b53e7a87c101b7908193ce1ad00048ee77e0aa60f2fa2dbf4ae`.
 - [Gemini embedding documentation](https://ai.google.dev/gemini-api/docs/embeddings)
   for the original `SEMANTIC_SIMILARITY` requests.
-- [Alice Character Embeddings, upstream revision 38809af](https://github.com/XixianZhong0203/alice-character-embeddings/tree/38809af95d809fd73ddbd74fbddc34f70a5d9c68).
+- Alice Character Embeddings, upstream revision `38809af95d809fd73ddbd74fbddc34f70a5d9c68`.
   The original analysis scripts were imported from this revision. The
   bundled reference cache retains only the model, task, and vector values
   needed to reproduce the Wonderland pilot.
