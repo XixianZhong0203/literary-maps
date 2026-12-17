@@ -1,0 +1,19 @@
+# Local environments and Python bytecode
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Source books, private credentials, model artifacts, and full-text builds
+/inputs/
+/dist/
+/paragraph-atlas/
+*.epub
+*.npy
+*.onnx
+.env
+*.env
+
+# Earlier local prototype
+/legacy-2d/
+/demo/2d.html

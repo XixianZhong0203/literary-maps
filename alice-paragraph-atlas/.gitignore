@@ -1,0 +1,15 @@
+# Local environments and Python bytecode
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Source books, model artifacts, and generated output
+/inputs/
+/dist/
+/data/
+*.epub
+*.npy
+*.jsonl
+.env
+*.env

@@ -1,0 +1,1 @@
+"""Paragraph Atlas ingestion, analysis, and page generation."""
